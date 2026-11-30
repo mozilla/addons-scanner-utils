@@ -1,6 +1,6 @@
 import pino, { DestinationStream, Logger } from 'pino';
 
-import { getRequestId } from './request-context';
+import { requestContextStorage } from './request-context';
 
 export type { Logger } from 'pino';
 
@@ -68,6 +68,9 @@ export const createLogger = ({
   // fall back to `info` when it is invalid.
   const requestedLevel = level || _process.env.LOG_LEVEL || 'info';
   const logLevel = isLogLevel(requestedLevel) ? requestedLevel : 'info';
+  // Used to link logs to traces. Cloud Run doesn't set this, so deployments
+  // must set it.
+  const gcpProjectId = _process.env.GOOGLE_CLOUD_PROJECT;
 
   const logger = pino(
     {
@@ -95,11 +98,22 @@ export const createLogger = ({
             ? { ...entry, stack_trace: entry.err.stack }
             : entry,
       },
-      // Add the request ID when it is set.
+      // Add the request ID, trace and span when set.
       mixin: () => {
-        const requestId = getRequestId();
+        const { requestId, traceId, spanId, traceSampled } =
+          requestContextStorage.getStore() ?? {};
 
-        return requestId ? { request_id: requestId } : {};
+        return {
+          ...(requestId && { request_id: requestId }),
+          ...(traceId &&
+            gcpProjectId && {
+              'logging.googleapis.com/trace': `projects/${gcpProjectId}/traces/${traceId}`,
+              ...(spanId && { 'logging.googleapis.com/spanId': spanId }),
+              ...(traceSampled !== undefined && {
+                'logging.googleapis.com/trace_sampled': traceSampled,
+              }),
+            }),
+        };
       },
     },
     // Synchronous so that logs aren't lost on `process.exit()`.

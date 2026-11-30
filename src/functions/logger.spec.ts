@@ -245,6 +245,156 @@ describe(__filename, () => {
         expect.not.objectContaining({ request_id: expect.anything() }),
       ]);
     });
+
+    describe('trace', () => {
+      const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
+      const spanId = '00f067aa0ba902b7';
+      const trace = `projects/some-project/traces/${traceId}`;
+
+      it('adds the trace, span and sampled flag when available', () => {
+        const { destination, entries } = createDestination();
+        const logger = createLogger({
+          destination,
+          _process: createProcessWithEnv({
+            GOOGLE_CLOUD_PROJECT: 'some-project',
+          }),
+        });
+
+        requestContextStorage.run(
+          { requestId: 'some-request-id', traceId, spanId, traceSampled: true },
+          () => {
+            logger.info('inside');
+          },
+        );
+        logger.info('outside');
+
+        expect(entries()[0]).toEqual(
+          expect.objectContaining({
+            request_id: 'some-request-id',
+            'logging.googleapis.com/trace': trace,
+            'logging.googleapis.com/spanId': spanId,
+            'logging.googleapis.com/trace_sampled': true,
+          }),
+        );
+        expect(entries()[1]).not.toHaveProperty('logging.googleapis.com/trace');
+        expect(entries()[1]).not.toHaveProperty(
+          'logging.googleapis.com/spanId',
+        );
+        expect(entries()[1]).not.toHaveProperty(
+          'logging.googleapis.com/trace_sampled',
+        );
+      });
+
+      it('adds the sampled flag when the trace is not sampled', () => {
+        const { destination, entries } = createDestination();
+        const logger = createLogger({
+          destination,
+          _process: createProcessWithEnv({
+            GOOGLE_CLOUD_PROJECT: 'some-project',
+          }),
+        });
+
+        requestContextStorage.run({ traceId, traceSampled: false }, () => {
+          logger.info('hello');
+        });
+
+        expect(entries()[0]).toEqual(
+          expect.objectContaining({
+            'logging.googleapis.com/trace': trace,
+            'logging.googleapis.com/trace_sampled': false,
+          }),
+        );
+      });
+
+      it('adds the trace without a span ID or sampled flag', () => {
+        const { destination, entries } = createDestination();
+        const logger = createLogger({
+          destination,
+          _process: createProcessWithEnv({
+            GOOGLE_CLOUD_PROJECT: 'some-project',
+          }),
+        });
+
+        requestContextStorage.run({ traceId }, () => {
+          logger.info('hello');
+        });
+
+        expect(entries()[0]).toEqual(
+          expect.objectContaining({ 'logging.googleapis.com/trace': trace }),
+        );
+        expect(entries()[0]).not.toHaveProperty(
+          'logging.googleapis.com/spanId',
+        );
+        expect(entries()[0]).not.toHaveProperty(
+          'logging.googleapis.com/trace_sampled',
+        );
+      });
+
+      it('reads the project ID from GOOGLE_CLOUD_PROJECT', () => {
+        const { destination, entries } = createDestination();
+        const logger = createLogger({
+          destination,
+          _process: createProcessWithEnv({
+            GOOGLE_CLOUD_PROJECT: 'some-project',
+          }),
+        });
+
+        requestContextStorage.run({ traceId }, () => {
+          logger.info('hello');
+        });
+
+        expect(entries()[0]).toEqual(
+          expect.objectContaining({ 'logging.googleapis.com/trace': trace }),
+        );
+      });
+
+      it('does not add the trace without a project ID', () => {
+        const { destination, entries } = createDestination();
+        const logger = createLogger({
+          destination,
+          _process: createProcessWithEnv({}),
+        });
+
+        requestContextStorage.run(
+          {
+            requestId: 'some-request-id',
+            traceId,
+            spanId,
+            traceSampled: false,
+          },
+          () => {
+            logger.info('hello');
+          },
+        );
+
+        expect(entries()[0]).toEqual(
+          expect.objectContaining({ request_id: 'some-request-id' }),
+        );
+        expect(entries()[0]).not.toHaveProperty('logging.googleapis.com/trace');
+        expect(entries()[0]).not.toHaveProperty(
+          'logging.googleapis.com/spanId',
+        );
+        expect(entries()[0]).not.toHaveProperty(
+          'logging.googleapis.com/trace_sampled',
+        );
+      });
+
+      it('does not add the trace without a trace ID', () => {
+        const { destination, entries } = createDestination();
+        const logger = createLogger({
+          destination,
+          _process: createProcessWithEnv({
+            GOOGLE_CLOUD_PROJECT: 'some-project',
+          }),
+        });
+
+        requestContextStorage.run({ requestId: 'some-request-id' }, () => {
+          logger.info('hello');
+        });
+
+        expect(entries()[0]).not.toHaveProperty('logging.googleapis.com/trace');
+      });
+    });
   });
 
   describe('default destination', () => {
