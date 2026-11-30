@@ -137,3 +137,38 @@ export const getLogger = (): Logger => {
 
   return defaultLogger;
 };
+
+/**
+ * Options for {@link withTiming}.
+ *
+ * @property logger - Logger to use (default: {@link getLogger})
+ */
+export type WithTimingOptions = {
+  logger?: Logger;
+};
+
+/**
+ * Run `fn` and log how long it took.
+ */
+export const withTiming = async <T>(
+  operation: string,
+  fn: () => Promise<T>,
+  { logger = getLogger() }: WithTimingOptions = {},
+): Promise<T> => {
+  const start = performance.now();
+  let outcome = 'ok';
+
+  try {
+    return await fn();
+  } catch (err: unknown) {
+    outcome = 'error';
+    throw err;
+  } finally {
+    const durationMs = Math.round(performance.now() - start);
+
+    logger.info(
+      { timing: { operation, duration_ms: durationMs, outcome } },
+      `${operation} took ${durationMs} ms`,
+    );
+  }
+};

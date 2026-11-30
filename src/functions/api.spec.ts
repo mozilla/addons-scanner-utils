@@ -1,4 +1,5 @@
 import { patchScannerResult, postScannerResult } from './api';
+import { getLogger } from './logger';
 import {
   AMO_REQUEST_ID_HEADER,
   requestContextStorage,
@@ -10,6 +11,16 @@ describe(__filename, () => {
   const env = { AMO_JWT_ISS_KEY: issKey, AMO_JWT_SECRET: secret };
   const url = 'https://addons.mozilla.org/api/v5/scanner/results/1/';
   const payload = { results: { version: '1.2.3', matchedRules: [] } };
+
+  let info: jest.SpyInstance;
+
+  beforeEach(() => {
+    info = jest.spyOn(getLogger(), 'info').mockImplementation();
+  });
+
+  afterEach(() => {
+    info.mockRestore();
+  });
 
   describe('patchScannerResult', () => {
     it('sends a PATCH request with correct headers and body', async () => {
@@ -28,6 +39,27 @@ describe(__filename, () => {
       expect(calledOptions.headers['Content-Type']).toEqual('application/json');
       expect(calledOptions.headers.Authorization).toMatch(/^JWT /);
       expect(calledOptions.body).toEqual(JSON.stringify(payload));
+    });
+
+    it('logs how long the request took', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      });
+
+      await patchScannerResult({ url, payload, env });
+
+      expect(info).toHaveBeenCalledWith(
+        {
+          timing: {
+            operation: 'patchScannerResult',
+            duration_ms: expect.any(Number),
+            outcome: 'ok',
+          },
+        },
+        expect.stringMatching(/^patchScannerResult took \d+ ms$/),
+      );
     });
 
     it('sends the X-AMO-Request-ID header when a request ID is in scope', async () => {
@@ -101,6 +133,27 @@ describe(__filename, () => {
       expect(calledOptions.headers['Content-Type']).toEqual('application/json');
       expect(calledOptions.headers.Authorization).toMatch(/^JWT /);
       expect(calledOptions.body).toEqual(JSON.stringify(payload));
+    });
+
+    it('logs how long the request took', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+      });
+
+      await postScannerResult({ url, payload, env });
+
+      expect(info).toHaveBeenCalledWith(
+        {
+          timing: {
+            operation: 'postScannerResult',
+            duration_ms: expect.any(Number),
+            outcome: 'ok',
+          },
+        },
+        expect.stringMatching(/^postScannerResult took \d+ ms$/),
+      );
     });
 
     it('sends the X-AMO-Request-ID header when a request ID is in scope', async () => {

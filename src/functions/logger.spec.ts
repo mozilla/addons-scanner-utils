@@ -1,6 +1,6 @@
 import pino from 'pino';
 
-import { LogLevel, createLogger, getLogger } from './logger';
+import { LogLevel, createLogger, getLogger, withTiming } from './logger';
 import { requestContextStorage } from './request-context';
 
 describe(__filename, () => {
@@ -411,6 +411,97 @@ describe(__filename, () => {
   describe('getLogger', () => {
     it('returns the same logger instance', () => {
       expect(getLogger()).toBe(getLogger());
+    });
+  });
+
+  describe('withTiming', () => {
+    beforeEach(() => {
+      jest
+        .spyOn(performance, 'now')
+        .mockReturnValueOnce(1000)
+        .mockReturnValueOnce(1340.4);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('returns the value of the function and logs its duration', async () => {
+      const { destination, entries } = createDestination();
+      const logger = createLogger({ destination });
+
+      const result = await withTiming('someOperation', async () => 'value', {
+        logger,
+      });
+
+      expect(result).toEqual('value');
+      expect(entries()).toEqual([
+        expect.objectContaining({
+          severity: 'INFO',
+          message: 'someOperation took 340 ms',
+          timing: {
+            operation: 'someOperation',
+            duration_ms: 340,
+            outcome: 'ok',
+          },
+        }),
+      ]);
+    });
+
+    it('rethrows the error of the function and logs its duration', async () => {
+      const { destination, entries } = createDestination();
+      const logger = createLogger({ destination });
+      const error = new Error('oops');
+
+      await expect(
+        withTiming(
+          'someOperation',
+          async () => {
+            throw error;
+          },
+          { logger },
+        ),
+      ).rejects.toBe(error);
+
+      expect(entries()).toEqual([
+        expect.objectContaining({
+          timing: {
+            operation: 'someOperation',
+            duration_ms: 340,
+            outcome: 'error',
+          },
+        }),
+      ]);
+    });
+
+    it('adds the request context to the log line', async () => {
+      const { destination, entries } = createDestination();
+      const logger = createLogger({ destination });
+
+      await requestContextStorage.run({ requestId: 'some-request-id' }, () =>
+        withTiming('someOperation', async () => undefined, { logger }),
+      );
+
+      expect(entries()[0]).toEqual(
+        expect.objectContaining({ request_id: 'some-request-id' }),
+      );
+    });
+
+    it('uses the shared logger by default', async () => {
+      const info = jest.spyOn(getLogger(), 'info').mockImplementation();
+
+      await withTiming('someOperation', async () => undefined);
+
+      expect(info).toHaveBeenCalledWith(
+        {
+          timing: {
+            operation: 'someOperation',
+            duration_ms: 340,
+            outcome: 'ok',
+          },
+        },
+        'someOperation took 340 ms',
+      );
     });
   });
 });

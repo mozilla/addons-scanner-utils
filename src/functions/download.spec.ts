@@ -9,12 +9,23 @@ import {
   downloadFile,
   downloadFileUpload,
 } from './download';
+import { getLogger } from './logger';
 import {
   AMO_REQUEST_ID_HEADER,
   requestContextStorage,
 } from './request-context';
 
 describe(__filename, () => {
+  let info: jest.SpyInstance;
+
+  beforeEach(() => {
+    info = jest.spyOn(getLogger(), 'info').mockImplementation();
+  });
+
+  afterEach(() => {
+    info.mockRestore();
+  });
+
   describe('DownloadFileError', () => {
     it('creates an error with message', () => {
       const message = 'test error';
@@ -100,6 +111,28 @@ describe(__filename, () => {
         .calls[0];
       expect(calledURL).toEqual(downloadURL);
       expect(calledOptions.headers.Authorization).toMatch(/^JWT /);
+    });
+
+    it('logs how long the download took', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        body: Readable.toWeb(Readable.from([Buffer.from('content')])),
+        status: 200,
+        statusText: 'OK',
+      });
+
+      await downloadFile({ downloadURL, tmpDir, env });
+
+      expect(info).toHaveBeenCalledWith(
+        {
+          timing: expect.objectContaining({
+            operation: 'downloadFile',
+            duration_ms: expect.any(Number),
+            outcome: 'ok',
+          }),
+        },
+        expect.stringMatching(/^downloadFile took \d+ ms$/),
+      );
     });
 
     it('sends the X-AMO-Request-ID header when a request ID is in scope', async () => {
@@ -367,6 +400,23 @@ describe(__filename, () => {
       expect(error.status).toEqual(500);
       // Should NOT have extraInfo since this is the original error, not wrapped
       expect(error.extraInfo).not.toBeDefined();
+    });
+
+    it('does not log how long the download took', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        body: Readable.toWeb(Readable.from([Buffer.from('content')])),
+        status: 200,
+        statusText: 'OK',
+      });
+
+      await downloadFileUpload({
+        downloadURL: `${allowedOrigin}/file.xpi`,
+        allowedOrigin,
+        tmpDir,
+      });
+
+      expect(info).not.toHaveBeenCalled();
     });
 
     it('validates origin with exact prefix match', async () => {

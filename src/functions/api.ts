@@ -1,5 +1,6 @@
 import { AMOError } from './error';
 import { makeJWT, MakeJWTConfig } from './auth';
+import { withTiming } from './logger';
 import { withRequestIdHeader } from './request-context';
 
 /**
@@ -31,24 +32,25 @@ export type PostScannerResultParams = MakeJWTConfig & {
  *
  * @throws AMOError if the response is not ok
  */
-export const patchScannerResult = async ({
+export const patchScannerResult = ({
   url,
   payload,
   env,
-}: PatchScannerResultParams): Promise<void> => {
-  const response = await fetch(url, {
-    method: 'PATCH',
-    headers: withRequestIdHeader({
-      'Content-Type': 'application/json',
-      Authorization: `JWT ${makeJWT({ env })}`,
-    }),
-    body: JSON.stringify(payload),
-  });
+}: PatchScannerResultParams): Promise<void> =>
+  withTiming('patchScannerResult', async () => {
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers: withRequestIdHeader({
+        'Content-Type': 'application/json',
+        Authorization: `JWT ${makeJWT({ env })}`,
+      }),
+      body: JSON.stringify(payload),
+    });
 
-  if (!response.ok) {
-    throw new AMOError(`unexpected response: ${response.statusText}`);
-  }
-};
+    if (!response.ok) {
+      throw new AMOError(`unexpected response: ${response.statusText}`);
+    }
+  });
 
 /**
  * POST a scanner result to the AMO API, authenticating with a JWT token
@@ -57,21 +59,22 @@ export const patchScannerResult = async ({
  *
  * @throws AMOError if the response is not ok
  */
-export const postScannerResult = async ({
+export const postScannerResult = ({
   url,
   payload,
   env,
-}: PostScannerResultParams): Promise<void> => {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: withRequestIdHeader({
-      'Content-Type': 'application/json',
-      Authorization: `JWT ${makeJWT({ env })}`,
-    }),
-    body: JSON.stringify(payload),
-  });
+}: PostScannerResultParams): Promise<void> =>
+  withTiming('postScannerResult', async () => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: withRequestIdHeader({
+        'Content-Type': 'application/json',
+        Authorization: `JWT ${makeJWT({ env })}`,
+      }),
+      body: JSON.stringify(payload),
+    });
 
-  if (!response.ok) {
-    throw new AMOError(`unexpected response: ${response.statusText}`);
-  }
-};
+    if (!response.ok) {
+      throw new AMOError(`unexpected response: ${response.statusText}`);
+    }
+  });
