@@ -11,7 +11,7 @@ import safeCompare from 'safe-compare';
 
 import { AppError, createAppError } from './error';
 import { Logger, getLogger } from './logger';
-import { requestIdMiddleware } from './request-context';
+import { requestContextMiddleware } from './request-context';
 
 /**
  * Express error handling middleware that serializes an {@link AppError} to a
@@ -141,8 +141,8 @@ export const createExpressApp =
     // Parse JSON body requests.
     app.use(express.json(jsonOptions));
 
-    // Capture the request ID and make it available for the rest of the chain.
-    app.use(requestIdMiddleware);
+    // Capture the request ID and trace context for the rest of the chain.
+    app.use(requestContextMiddleware);
 
     // Authentication middleware plus some extra checks.
     app.use(
