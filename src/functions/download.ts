@@ -7,6 +7,7 @@ import type { ReadableStream } from 'node:stream/web';
 
 import { createAppError } from './error';
 import { makeJWT, MakeJWTConfig } from './auth';
+import { withTiming } from './logger';
 import { withRequestIdHeader } from './request-context';
 
 export const DEFAULT_DOWNLOAD_FILENAME = 'input.xpi';
@@ -106,9 +107,11 @@ export const downloadFile = async ({
 }: DownloadFileParams): Promise<string> => {
   const token = makeJWT({ env });
 
-  return fetchToFile(downloadURL, tmpDir, filename, {
-    Authorization: `JWT ${token}`,
-  });
+  return withTiming('downloadFile', () =>
+    fetchToFile(downloadURL, tmpDir, filename, {
+      Authorization: `JWT ${token}`,
+    }),
+  );
 };
 
 /**
