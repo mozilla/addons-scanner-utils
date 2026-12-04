@@ -8,6 +8,7 @@ updates:
     cooldown:
       default-days: 7
     allow:
+      - dependency-type: "production"
       - dependency-type: "development"
         update-types:
           # Let's ignore "semver-patch" releases for dev dependencies to reduce
