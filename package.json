@@ -101,7 +101,7 @@
   "homepage": "https://github.com/mozilla/addons-scanner-utils",
   "repository": {
     "type": "git",
-    "url": "git://github.com/mozilla/addons-scanner-utils.git"
+    "url": "git+https://github.com/mozilla/addons-scanner-utils.git"
   },
   "bugs": {
     "url": "http://github.com/mozilla/addons-scanner-utils/issues"
